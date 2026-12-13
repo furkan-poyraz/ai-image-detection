@@ -146,3 +146,20 @@ Aşağıdaki ağaç yapısı hem **`torchvision.datasets.ImageFolder`** ile doğ
 | `group_id` | Yakın-kopya çizge bileşeni kimliği (`train` ve `val` arasında sıfır kesişim) |
 | `width`, `height`, `file_size_bytes` | Sabit `256`, `256` ve JPEG dosya boyutu |
 | `rel_path` | `train_256/` köküne göre göreli dosya yolu (`train/0_real/....jpg`) |
+
+
+---
+
+## 7. Bölüm 2 — Tamamen Ayrı OOD Test Veriseti Hattı (`Hücre 20–32`)
+
+Train/Val (`Hücre 01–19`) tamamlandıktan sonra aynı notebook içinde **Dataset 1'den tamamen bağımsız** OOD test seti (`Dataset 2`) hazırlanır ve Google Drive'a yedeklenir:
+
+- **Kaynak (Sıfır Train-Test Split):** `marco-willi/synthbuster-plus` (gerçek sıkıştırılmamış **RAISE-1k** fotoğrafları + **DALL·E 2/3, Firefly, SDXL, Midjourney v5, SD2** vb. modern OOD üreticiler).
+- **Ön İşleme ve Kalite Filtreleri (`Hücre 20–21`):** Train ile birebir aynı kurallar — null/bozuk kontrolü, `<256 px` eleme, düz/boş görsel eleme, `RGB`, `CenterCrop(256)` (sıfır `Resize`) ve `JPEG q=95, subsampling=0 (4:4:4)`.
+- **Test EDA ve Frekans Grafikleri (`Hücre 22–26`):** `t00`–`t04` (`t02b` rastgele 5 OOD AI vs. 5 Gerçek RAISE, `t03`/`t04` dataset geneli alçak/yüksek frekans bileşenleri ve `Mean(AI) - Mean(Real)` 2B spektral fark haritası).
+- **Test İçi Aynı Sahne Temizliği + Çapraz Sızıntı Kontrolü + 1:1 Denge (`Hücre 27–28`):**
+  - `SHA-256` + `pHash (≤6)` + `DINOv2 ViT-S/14 (cosine ≥ 0.90)` ile test içi aynı-sahne/farklı-açı temizliği.
+  - **Dataset 1 (`Train+Val`) ile Çapraz Sızıntı Kontrolü:** Train `metadata.parquet` içindeki `sha256` ve `phash` değerleriyle eşleşen en ufak örnek varsa testten silinir.
+  - **Tam %50 / %50 Sınıf Dengesi (`BALANCE_TEST_1_TO_1 = True`):** Gerçek RAISE sayısı ile AI üreticileri eşit paylı olarak 1:1 dengelenir.
+- **Test Kısayol Kontrolü + OOD CPU 2B FFT (`Hücre 29`):** Renk/parlaklık kısayolu (`~0.50`), bayt+renk ve Train'de eğitilen `fft_clf`'in OOD test üzerindeki üretici bazlı `AUROC` performansı (`t06_test_shortcut_and_fft_roc.png`).
+- **Sıkıştırma Dayanıklılığı + Drive Arşivi (`Hücre 30–32`):** Ana `test/` (`QF=95`) yanında birebir aynı görsellerden `robustness_qf75/` ve `robustness_qf50/` üretilir; `test_256_pack.tar`, `test_metadata.parquet`, `test_dataset_manifest.json` ve `eda_reports_test/*.png` Google Drive'da `/content/drive/MyDrive/deepshield_data/test_256/` altına kalıcı olarak kaydedilir. Test `DataLoader`'ında hiçbir gürültü/artırma uygulanmaz.
